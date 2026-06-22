@@ -1,0 +1,597 @@
+Webcam (Angular)
+   ↓
+FastAPI (Frame stream)
+   ↓
+MediaPipe Face Mesh (face tracking)
+   ↓
+TensorFlow CNN (face shape - optional enrichment)
+   ↓
+MediaPipe Hands (gesture detection)
+   ↓
+Gesture Controller (logic)
+   ↓
+Hairstyle Selector
+   ↓
+Hair Overlay Engine (IMPORTANT)
+   ↓
+Return processed frame
+   ↓
+Angular displays FINAL VIDEO (with hair already on face)
+
+
+
+
+
+
+👉 **Real-time AI mirror**
+ 👉 Hair is ALWAYS visible inside webcam feed
+ 👉 Hand gestures control hairstyle selection
+ 👉 Everything runs continuously (no separate “recommendation screen”)
+
+This is basically a **real-time AR + AI pipeline system**.
+
+I’ll give you the exact build steps in correct order.
+
+---
+
+# 🧠 FINAL SYSTEM YOU ARE BUILDING
+
+```
+```
+
+```
+Webcam (Angular)
+   ↓
+FastAPI (Frame stream)
+   ↓
+MediaPipe Face Mesh (face tracking)
+   ↓
+TensorFlow CNN (face shape - optional enrichment)
+   ↓
+MediaPipe Hands (gesture detection)
+   ↓
+Gesture Controller (logic)
+   ↓
+Hairstyle Selector
+   ↓
+Hair Overlay Engine (IMPORTANT)
+   ↓
+Return processed frame
+   ↓
+Angular displays FINAL VIDEO (with hair already on face)
+```
+
+---
+
+# 🚀 PHASE 1 — PROJECT SETUP (DO THIS FIRST)
+
+## Step 1: Folder structure
+
+```
+```
+
+```
+ai-mirror/
+│
+├── backend/
+│   ├── main.py
+│   ├── ai/
+│   │   ├── face_mesh.py
+│   │   ├── hand_gesture.py
+│   │   ├── face_shape_cnn.py
+│   │   ├── gesture_model.py
+│   │   ├── overlay.py
+│   │   └── state.py
+│   └── assets/hairstyles/
+│
+└── frontend-angular/
+```
+
+---
+
+## Step 2: Install backend libraries
+
+```
+```
+
+```
+pip install fastapi uvicorn opencv-python mediapipe numpy tensorflow pillow
+```
+
+---
+
+# 🎥 PHASE 2 — ANGULAR WEBCAM STREAM
+
+## Step 3: Capture webcam
+
+```
+```
+
+```
+navigator.mediaDevices.getUserMedia({ video: true })
+  .then(stream => {
+    this.video.nativeElement.srcObject = stream;
+  });
+```
+
+---
+
+## Step 4: Send frames to backend
+
+You will send frames continuously:
+
+```
+```
+
+```
+video frame → canvas → base64 → FastAPI
+```
+
+Example:
+
+```
+```
+
+```
+setInterval(() => {
+  const frame = canvas.toDataURL('image/jpeg');
+  this.http.post('/frame', { image: frame }).subscribe()
+}, 50);
+```
+
+👉 This gives \~20 FPS processing
+
+---
+
+# 🧠 PHASE 3 — FASTAPI CORE LOOP
+
+## Step 5: Receive frame
+
+```
+```
+
+```
+@app.post("/frame")
+def process_frame(data: dict):
+    frame = decode(data["image"])
+```
+
+---
+
+## Step 6: Convert image
+
+```
+```
+
+```
+import cv2
+import numpy as np
+import base64
+
+def decode(img_str):
+    img_bytes = base64.b64decode(img_str.split(",")[1])
+    np_arr = np.frombuffer(img_bytes, np.uint8)
+    frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    return frame
+```
+
+---
+
+# 🧠 PHASE 4 — FACE TRACKING (MEDIA PIPE)
+
+## Step 7: Face mesh
+
+```
+```
+
+```
+import mediapipe as mp
+
+face_mesh = mp.solutions.face_mesh.FaceMesh()
+```
+
+---
+
+## Step 8: Extract head position
+
+Get:
+
+-  forehead
+-  left temple
+-  right temple
+
+```
+```
+
+```
+results = face_mesh.process(frame_rgb)
+```
+
+---
+
+## Step 9: Compute bounding box
+
+```
+```
+
+```
+face_width
+face_height
+center_point
+rotation_angle
+```
+
+This is used for hairstyle placement.
+
+---
+
+# ✋ PHASE 5 — HAND GESTURE CONTROL
+
+## Step 10: Hand tracking
+
+```
+```
+
+```
+hands = mp.solutions.hands.Hands()
+```
+
+---
+
+## Step 11: Extract gestures
+
+You track:
+
+-  index finger
+-  thumb
+-  palm center
+
+---
+
+## Step 12: Gesture logic (IMPORTANT)
+
+### Swipe Right → next hair
+
+```
+```
+
+```
+if finger_moved_right:
+    hairstyle_index += 1
+```
+
+### Swipe Left → previous hair
+
+```
+```
+
+```
+if finger_moved_left:
+    hairstyle_index -= 1
+```
+
+### Pinch → lock hairstyle
+
+```
+```
+
+```
+if distance(thumb, index) < threshold:
+    selected = True
+```
+
+---
+
+# 🧠 PHASE 6 — FACE SHAPE CNN (OPTIONAL BUT AI MARKS)
+
+## Step 13: TensorFlow model
+
+```
+```
+
+```
+model = tf.keras.Sequential([
+    tf.keras.layers.Conv2D(32, 3, activation='relu'),
+    tf.keras.layers.MaxPooling2D(),
+
+    tf.keras.layers.Conv2D(64, 3, activation='relu'),
+    tf.keras.layers.MaxPooling2D(),
+
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(5, activation='softmax')
+])
+```
+
+Output:
+
+```
+```
+
+```
+oval / round / square / heart / diamond
+```
+
+---
+
+# 💇 PHASE 7 — HAIRSTYLE ENGINE (CORE FEATURE)
+
+## Step 14: Load hairstyles
+
+```
+```
+
+```
+assets/hairstyles/
+  fade.png
+  curly.png
+  wolf.png
+```
+
+---
+
+## Step 15: Resize to face
+
+```
+```
+
+```
+hair_width = face_width * 1.6
+hair_height = face_height * 1.4
+```
+
+---
+
+## Step 16: Position hair on head
+
+```
+```
+
+```
+x = forehead_x - hair_width / 2
+y = forehead_y - hair_height * 0.7
+```
+
+---
+
+## Step 17: Overlay function
+
+```
+```
+
+```
+def overlay(frame, hair, x, y):
+    for i in range(hair.shape[0]):
+        for j in range(hair.shape[1]):
+            if hair[i,j,3] > 0:
+                frame[y+i, x+j] = hair[i,j]
+```
+
+👉 This is what makes hair appear on your head
+
+---
+
+# 🔁 PHASE 8 — FULL PROCESS LOOP
+
+## Step 18: Main pipeline
+
+```
+```
+
+```
+frame = webcam input
+
+face = detect_face(frame)
+hands = detect_hand(frame)
+
+gesture = classify_gesture(hands)
+
+if gesture == "next":
+    hairstyle++
+
+hair = load_hairstyle(current)
+
+frame = overlay_hair(frame, hair, face_position)
+
+return frame
+```
+
+---
+
+# 🖥️ PHASE 9 — SEND BACK TO ANGULAR
+
+## Step 19: Return processed frame
+
+```
+```
+
+```
+return {
+  "frame": encoded_image,
+  "hairstyle": current_style
+}
+```
+
+---
+
+## Step 20: Angular display
+
+```
+```
+
+```
+<img [src]="processedFrame">
+```
+
+👉 This shows:
+
+✔ Face
+ ✔ Hairstyle
+ ✔ Real-time movement
+
+ALL in same webcam view.
+
+---
+
+# 🔥 FINAL RESULT (WHAT YOU GET)
+
+User experience:
+
+```
+```
+
+```
+User opens app
+→ Webcam starts
+→ Face detected
+→ Hairstyle appears instantly on head
+→ User swipes hand
+→ Hairstyle changes
+→ Hair moves with head
+→ Everything in real-time video
+```
+
+---
+
+# 🏆 IMPORTANT BUILD ORDER (DO EXACTLY THIS)
+
+### 1
+
+Angular webcam stream
+
+### 2
+
+FastAPI frame receiving
+
+### 3
+
+Face mesh tracking
+
+### 4
+
+Hair overlay (static first)
+
+### 5
+
+Real-time loop
+
+### 6
+
+Hand gesture detection
+
+### 7
+
+Switch hairstyles via gestures
+
+### 8
+
+TensorFlow face shape model (optional upgrade)
+
+---
+
+#
+
+https://chatgpt.com/c/6a32b126-db24-83e8-a6b3-8ccca08a1aef
+
+-----------face points-------------
+
+Extract face positioning information from the 468 landmarks.
+
+We want something like:
+
+{
+    "forehead_x": 320,
+    "forehead_y": 120,
+    "face_width": 180,
+    "face_height": 240
+}
+
+This data will drive the hair overlay engine.
+
+🧠 How MediaPipe Landmarks Work
+
+MediaPipe returns normalized coordinates.
+
+Example:
+
+landmark.x = 0.52
+landmark.y = 0.31
+
+These are NOT pixels.
+
+They mean:
+
+52% across image width
+31% down image height
+Convert Landmark → Pixel Coordinates
+
+Formula:
+
+pixel_x = landmark.x * image_width
+pixel_y = landmark.y * image_height
+
+Example:
+
+0.5 * 640 = 320
+0.3 * 480 = 144
+
+Result:
+
+(320, 144)
+
+
+----------face overlay---------
+
+draw_face_box()
+
+Draws:
+
+┌─────────┐
+│  Face   │
+└─────────┘
+
+using OpenCV.
+
+draw_landmarks()
+
+Draws all 468 landmarks.
+
+Each point becomes:
+
+•
+
+on the image.
+
+----------AR/websocket architecture---------
+
+Webcam
+  ↓
+Angular (encodes frames)
+  ↓
+WebSocket
+  ↓
+FastAPI
+  ↓
+MediaPipe Face + Hands
+  ↓
+Overlay Engine
+  ↓
+WebSocket response (processed frame)
+  ↓
+Angular <img> updates instantly
+
+
+🧠 STEP 1 — What “Hybrid Architecture” means (simple)
+
+LAYER A — REAL-TIME FAST LAYER (OpenCV)
+MediaPipe → landmarks → simple debug overlay → instant frame
+
+✔ 30–60 FPS
+✔ stable
+✔ used for UI preview
+
+🔵 LAYER B — AI LAYER (slow, optional)
+Frame → AI model → new hairstyle image → return every 1–2 sec
+
+✔ slow
+✔ heavy GPU
+✔ NOT real-time
